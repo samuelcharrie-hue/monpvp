@@ -5,5 +5,5 @@
   "name": "Mon PvP HUD",
   "environment": "client",
   "entrypoints": { "client": ["fr.monpvp.MonPvp"] },
-  "depends": { "minecraft": "26.1.2", "java": ">=25", "fabricloader": ">=0.19.3", "fabric-api": "*" }
+  "depends": { "minecraft": "26.1", "java": ">=25", "fabricloader": ">=0.19.3", "fabric-api": "*" }
 }
