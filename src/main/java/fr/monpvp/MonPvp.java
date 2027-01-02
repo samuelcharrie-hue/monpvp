@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -45,17 +46,24 @@ public class MonPvp implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("monpvp", "hud"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || client.options.hideGui) return;
-            int y = 5;
             if (showFps) {
-                graphics.text(client.font, "FPS : " + client.getFps(), 5, y, 0xFF55FF55);
-                y += 12;
+                encadre(graphics, client, "FPS : " + client.getFps(), 5, 0xFF55FF55);
             }
             if (showPing && client.getConnection() != null) {
                 PlayerInfo info = client.getConnection().getPlayerInfo(client.player.getUUID());
                 if (info != null) {
-                    graphics.text(client.font, "Ping : " + info.getLatency() + " ms", 5, y, 0xFFFFFF55);
+                    String texte = "Ping : " + info.getLatency() + " ms";
+                    int x = graphics.guiWidth() - client.font.width(texte) - 11;
+                    encadre(graphics, client, texte, x, 0xFFFFFF55);
                 }
             }
         });
+    }
+
+    private static void encadre(GuiGraphicsExtractor g, Minecraft client, String texte, int x, int couleur) {
+        int largeur = client.font.width(texte) + 6;
+        g.fill(x, 4, x + largeur, 19, 0xB0140F22);
+        g.fill(x, 19, x + largeur, 20, 0xFF8B2CF5);
+        g.text(client.font, texte, x + 3, 8, couleur);
     }
 }

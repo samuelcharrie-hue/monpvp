@@ -15,37 +15,62 @@ public class PanelScreen extends Screen {
     private static final int VIOLET = 0xFF8B2CF5, LIGNE = 0xFFE4DFF0, OFF = 0xFFB9B5C6;
 
     private static boolean performance = false;
+    private int defilement = 0;
     private static Runnable restaurer = () -> {};
 
     public PanelScreen() {
         super(Component.literal("Paramètres Client"));
     }
 
-    private int gauche() { return (width - W) / 2; }
-    private int haut() { return Math.max(4, (height - H) / 2); }
+    private float taille() {
+        return Math.max(1f, Math.min(2f, Math.min(width / (W + 40f), height / (H + 70f))));
+    }
+    private int gauche() { return 0; }
+    private int haut() { return 0; }
+    private float origineX() { return (width - W * taille()) / 2f; }
+    private float origineY() { return Math.max(4f, (height - H * taille()) / 2f); }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
         int x = gauche(), y = haut();
+        int sx = (int) ((mouseX - origineX()) / taille());
+        int sy = (int) ((mouseY - origineY()) / taille());
+        g.pose().pushMatrix();
+        g.pose().translate(origineX(), origineY());
+        g.pose().scale(taille(), taille());
+        arrondi(g, x + 4, y + 5, W, H, 0x55000000);
         cadre(g, x, y, W, H);
-        g.text(font, "Paramètres", x + 12, y + 9, NOIR, false);
-        g.text(font, "Client", x + 16 + font.width("Paramètres"), y + 9, VIOLET, false);
-        g.text(font, "Personnalisez votre expérience", x + 12, y + 21, GRIS, false);
-        g.text(font, "X", x + W - 16, y + 9, VIOLET, false);
-
-        ligne(g, y + 35, "Compteur FPS", "Afficher ou masquer le FPS");
-        bouton(g, y + 35, MonPvp.showFps);
-        ligne(g, y + 64, "Ping", "Afficher ou masquer le ping");
-        bouton(g, y + 64, MonPvp.showPing);
-        ligne(g, y + 93, "Mode Performance", "Optimise les performances");
-        bouton(g, y + 93, performance);
-        ligne(g, y + 122, "Ma Musique", "Écouter votre musique");
-        g.text(font, ">", x + W - 20, y + 132, VIOLET, false);
+        g.fill(x + 2, y, x + W - 2, y + 33, VIOLET);
+        g.fill(x, y + 2, x + W, y + 33, VIOLET);
+        String[][] lignes = {
+                {"Compteur FPS", "Afficher ou masquer le FPS"},
+                {"Ping", "Afficher ou masquer le ping"},
+                {"Mode Performance", "Optimise les performances"},
+                {"Ma Musique", "Écouter votre musique"},
+                {"Bot d'entraînement", "Faire apparaître (solo)"},
+                {"Programmer le bot", "Ouvre le fichier bot.txt"}
+        };
+        for (int i = 0; i < 4; i++) {
+            int n = i + defilement, ly0 = y + 35 + i * 29;
+            if (sy >= ly0 && sy < ly0 + 29 && sx >= x && sx < x + W) {
+                g.fill(x + 4, ly0 + 1, x + W - 4, ly0 + 28, 0xFFF3ECFF);
+            }
+            ligne(g, ly0, lignes[n][0], lignes[n][1]);
+            if (n == 0) bouton(g, ly0, MonPvp.showFps);
+            else if (n == 1) bouton(g, ly0, MonPvp.showPing);
+            else if (n == 2) bouton(g, ly0, performance);
+            else g.text(font, ">", x + W - 20, ly0 + 10, VIOLET, false);
+        }
+        // barre de défilement
+        g.fill(x + W - 4, y + 36, x + W - 2, y + 151, LIGNE);
+        g.fill(x + W - 4, y + 36 + defilement * 19, x + W - 2, y + 113 + defilement * 19, VIOLET);
 
         g.fill(x + 20, y + 158, x + W - 20, y + 180, VIOLET);
         g.fill(x + 21, y + 159, x + W - 21, y + 179, 0xFFF3ECFF);
         g.text(font, "Fermer", x + (W - font.width("Fermer")) / 2, y + 165, NOIR, false);
+
+        g.pose().popMatrix();
 
         // Mini lecteur en bas à droite
         int lx = width - 156, ly = height - 46;
@@ -59,8 +84,16 @@ public class PanelScreen extends Screen {
     }
 
     private void cadre(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, VIOLET);
-        g.fill(x, y, x + w, y + h, BLANC);
+        arrondi(g, x - 1, y - 1, w + 2, h + 2, VIOLET);
+        arrondi(g, x, y, w, h, BLANC);
+    }
+
+    private static void arrondi(GuiGraphicsExtractor g, int x, int y, int w, int h, int couleur) {
+        g.fill(x + 2, y, x + w - 2, y + 1, couleur);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, couleur);
+        g.fill(x, y + 2, x + w, y + h - 2, couleur);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, couleur);
+        g.fill(x + 2, y + h - 1, x + w - 2, y + h, couleur);
     }
 
     private void ligne(GuiGraphicsExtractor g, int y, String titre, String texte) {
@@ -84,18 +117,33 @@ public class PanelScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != 0) return super.mouseClicked(event, doubleClick);
-        double mx = event.x(), my = event.y();
+        double ex = event.x(), ey = event.y();
+        double mx = (ex - origineX()) / taille(), my = (ey - origineY()) / taille();
         int x = gauche(), y = haut();
         int lx = width - 156, ly = height - 46;
 
-        if (dans(mx, my, lx + 106, ly + 6, 20, 20)) Musique.pauseOuLecture();
-        else if (dans(mx, my, lx + 128, ly + 6, 18, 20)) Musique.stop();
+        if (dans(ex, ey, lx + 106, ly + 6, 20, 20)) Musique.pauseOuLecture();
+        else if (dans(ex, ey, lx + 128, ly + 6, 18, 20)) Musique.stop();
         else if (dans(mx, my, x + W - 22, y + 4, 18, 18) || dans(mx, my, x + 20, y + 158, W - 40, 22)) onClose();
-        else if (dans(mx, my, x, y + 35, W, 29)) MonPvp.showFps = !MonPvp.showFps;
-        else if (dans(mx, my, x, y + 64, W, 29)) MonPvp.showPing = !MonPvp.showPing;
-        else if (dans(mx, my, x, y + 93, W, 29)) basculerPerformance();
-        else if (dans(mx, my, x, y + 122, W, 30)) Util.getPlatform().openPath(Musique.dossier());
+        else if (dans(mx, my, x, y + 35, W, 116)) cliquerLigne((int) ((my - y - 35) / 29) + defilement);
         else return super.mouseClicked(event, doubleClick);
+        return true;
+    }
+
+    private void cliquerLigne(int n) {
+        if (n == 0) MonPvp.showFps = !MonPvp.showFps;
+        else if (n == 1) MonPvp.showPing = !MonPvp.showPing;
+        else if (n == 2) basculerPerformance();
+        else if (n == 3) Util.getPlatform().openPath(Musique.dossier());
+        else if (n == 4) {
+            Bot.apparaitre(minecraft);
+            onClose();
+        } else Util.getPlatform().openPath(Bot.fichier());
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        defilement = Math.max(0, Math.min(2, defilement - (int) Math.signum(scrollY)));
         return true;
     }
 
